@@ -375,8 +375,10 @@ impl<'t> Walker<'t> {
 
     /// visibilityOf (rattle.ts): a direct `visibility_modifier` child whose
     /// text contains `pub` → public, else private; none → private. (A
-    /// `pub ghost_item` keeps its modifier where this scan does not reach
-    /// it, so it reads private — the reference's answer, kept.)
+    /// `ghost_item` takes no visibility modifier in the grammar — `pub
+    /// ghost …` is a parse error in both arms and defers under policy
+    /// Defer — so a ghost item always reads private here, as in the
+    /// reference.)
     fn visibility_of(&self, node: Node) -> u8 {
         for c in node.children(&mut node.walk()) {
             if c.kind() == "visibility_modifier" {

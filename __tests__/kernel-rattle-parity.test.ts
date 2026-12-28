@@ -31,7 +31,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
-import { tryKernelExtract, resetKernelForTests } from '../src/extraction/kernel';
+import { tryKernelExtract, resetKernelForTests, getKernel } from '../src/extraction/kernel';
 import type { ExtractionResult } from '../src/types';
 
 const KERNEL_PATH = path.join(
@@ -60,9 +60,13 @@ const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 const CASES: Record<string, string> = {
+  // A `ghost_item` takes no visibility modifier in the grammar: `pub ghost
+  // state: …` is a parse error in both arms (the `pub` is an ERROR node),
+  // which under policy Defer hands the whole file to wasm — a fixture
+  // fault, not a walker one (CI run 52401834628).
   ghost: `
 ghost limit: { ℕ };
-pub ghost state: { bool } = { true };
+ghost state: { bool } = { true };
 ghost { specs.thing };
 pub struct Even { n: u8, ghost even: { n % 2 ≡ 0 } }
 `,
@@ -265,26 +269,55 @@ describe.skipIf(!kernelBuilt)('kernel Rattle extraction parity', () => {
     resetKernelForTests();
   });
 
-  function assertParity(filePath: string, source: string, minNodes = 3): void {
+  // Kernel extraction, or a failure that names the likely reason: under
+  // policy Defer a native tree with a parse error is handed to wasm whole,
+  // so a null usually means the fixture itself does not parse (debugTree's
+  // first line is E for an error tree, C for a clean one) — not a walker
+  // fault. A clean tree with a null is the walker/routing fault.
+  function kernelOrFail(filePath: string, source: string): ExtractionResult {
     process.env.CODEGRAPH_KERNEL_LANGS = 'all';
     delete process.env.CODEGRAPH_KERNEL;
-    const viaKernel = tryKernelExtract(filePath, source, 'rattle');
-    expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
+    const result = tryKernelExtract(filePath, source, 'rattle');
+    if (result === null) {
+      const dump = getKernel()?.debugTree?.('rattle', source, 'utf8', 10_000);
+      const hint =
+        dump === undefined
+          ? 'no debugTree on the kernel binary'
+          : dump[0] === 'E'
+            ? 'native tree has a parse error (policy Defer hands it to wasm — check the fixture parses)'
+            : 'native tree is clean — walker/routing fault';
+      expect(result, `kernel extraction failed for ${filePath}: ${hint}`).not.toBeNull();
+    }
+    return result!;
+  }
+
+  function assertParity(filePath: string, source: string, minNodes = 3): void {
+    const viaKernel = kernelOrFail(filePath, source);
 
     process.env.CODEGRAPH_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, 'rattle');
     delete process.env.CODEGRAPH_KERNEL;
 
-    const k = canon(viaKernel!);
+    const counts = `kernel ${viaKernel.nodes.length} nodes/${viaKernel.edges.length} edges/${viaKernel.unresolvedReferences.length} refs, wasm ${viaWasm.nodes.length}/${viaWasm.edges.length}/${viaWasm.unresolvedReferences.length}`;
+    const k = canon(viaKernel);
     const w = canon(viaWasm);
-    expect(k.nodes, `${filePath}: nodes`).toEqual(w.nodes);
-    expect(k.edges, `${filePath}: edges`).toEqual(w.edges);
-    expect(k.refs, `${filePath}: refs`).toEqual(w.refs);
-    expect(viaWasm.nodes.length).toBeGreaterThanOrEqual(minNodes);
+    expect(k.nodes, `${filePath}: nodes (${counts})`).toEqual(w.nodes);
+    expect(k.edges, `${filePath}: edges (${counts})`).toEqual(w.edges);
+    expect(k.refs, `${filePath}: refs (${counts})`).toEqual(w.refs);
+    expect(
+      viaWasm.nodes.length,
+      `${filePath}: wasm node floor ${minNodes} (${counts})`
+    ).toBeGreaterThanOrEqual(minNodes);
   }
 
+  // Vacuity floor per case: most fixtures mint file + ≥2 symbols. `calls`
+  // and `probeRt` are one `fn main` each — file + main = 2 nodes in BOTH
+  // arms (measured on the wasm extractor; their content is the refs and
+  // the real-file parse), so their floor is 2, not the default 3.
+  const MIN_NODES: Record<string, number> = { calls: 2, probeRt: 2 };
+
   it.each(Object.entries(CASES))('%s: kernel and wasm agree', (name, source) => {
-    assertParity(`${name}.rt`, source);
+    assertParity(`${name}.rt`, source, MIN_NODES[name] ?? 3);
   });
 
   it('contracts fixture CRLF parity', () => {
@@ -293,10 +326,7 @@ describe.skipIf(!kernelBuilt)('kernel Rattle extraction parity', () => {
   });
 
   it('is not vacuous: the kernel itself mints the rattle shapes', () => {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
-
-    const contracts = tryKernelExtract('contracts.rt', CASES.contracts!, 'rattle')!;
+    const contracts = kernelOrFail('contracts.rt', CASES.contracts!);
     const asmAdd = contracts.nodes.find((n) => n.name === 'asm_add');
     expect(asmAdd?.kind).toBe('function');
     expect(asmAdd?.decorators).toContain('asm');
@@ -306,19 +336,22 @@ describe.skipIf(!kernelBuilt)('kernel Rattle extraction parity', () => {
       .map((r) => r.referenceName);
     expect(callNames).toContain('helper');
 
-    const ghost = tryKernelExtract('ghost.rt', CASES.ghost!, 'rattle')!;
+    const ghost = kernelOrFail('ghost.rt', CASES.ghost!);
     const limit = ghost.nodes.find((n) => n.name === 'limit');
     expect(limit?.kind).toBe('variable');
     expect(limit?.decorators).toContain('ghost');
+    const state = ghost.nodes.find((n) => n.name === 'state');
+    expect(state?.kind).toBe('variable');
+    expect(state?.decorators).toContain('ghost');
     // The ghost struct field mints no field node.
     expect(ghost.nodes.some((n) => n.name === 'even')).toBe(false);
 
-    const values = tryKernelExtract('values.rt', CASES.values!, 'rattle')!;
+    const values = kernelOrFail('values.rt', CASES.values!);
     expect(values.nodes.find((n) => n.name === 'LIMIT')?.kind).toBe('constant');
     expect(values.nodes.find((n) => n.name === 'COUNTER')?.kind).toBe('variable');
     expect(values.nodes.find((n) => n.name === 'MAX')?.qualifiedName).toBe('Limits::MAX');
 
-    const impls = tryKernelExtract('impls.rt', CASES.impls!, 'rattle')!;
+    const impls = kernelOrFail('impls.rt', CASES.impls!);
     const implements = impls.unresolvedReferences
       .filter((r) => r.referenceKind === 'implements')
       .map((r) => r.referenceName);
