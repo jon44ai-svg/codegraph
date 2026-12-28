@@ -567,6 +567,18 @@ const DEFAULT_ROUTED: ReadonlySet<Language> = new Set<Language>([
   // languages (every binary built before the walker) leaves the file to
   // AsmExtractor, as does CODEGRAPH_KERNEL=0 (see the header).
   'asm',
+  // Rattle (2026-12-29): a new walker, gated by
+  // __tests__/kernel-rattle-parity.test.ts (kernel vs wasm node/edge/ref
+  // sets identical, ids included, over the rattle fixtures and real `.rt`
+  // samples) and the grammar-table parity above; not yet swept on a
+  // corpus. The grammar extends Rust's with contract clauses, ghost items
+  // and `asm fn`; its scanner asks the platform about characters, so a
+  // file with a parse error defers to the wasm extractor (policy Defer —
+  // a new language starts there). An older binary does not list `rattle`
+  // in contractInfo().languages, so `.rt` stays on wasm there;
+  // CODEGRAPH_KERNEL=0 and CODEGRAPH_KERNEL_LANGS apply as for every
+  // language.
+  'rattle',
 ]);
 
 /**

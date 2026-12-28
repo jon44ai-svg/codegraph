@@ -85,6 +85,7 @@ mod objc;
 mod pascal;
 mod cobol;
 mod cfscript;
+mod rattle;
 mod doc;
 #[cfg(test)]
 mod timing;
@@ -475,6 +476,7 @@ pub fn extract_file(
         // Assembly has no grammar (langs::grammar_for is None): the standalone
         // line walker reads it, as AsmExtractor does on the TypeScript side.
         "asm" => asm::extract(&file_path, &content),
+        "rattle" => rattle::extract(&file_path, &content),
         _ => tsjs::extract(&file_path, &content, &language),
     })
     .map_err(Error::from_reason)?;

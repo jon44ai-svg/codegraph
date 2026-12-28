@@ -1,0 +1,12 @@
+Fork: tree-sitter-rattle
+Copyright (c) 2026 Johannes Lettner / ivory.green
+
+Upstream: tree-sitter-rust (https://github.com/tree-sitter/tree-sitter-rust)
+MIT, Copyright (c) 2017 Maxim Sokolov (authors: M. Sokolov, M. Brunsfeld, A. Qureshi)
+
+The Rattle language reference text and the AnTT tree-sitter grammar it ships
+(https://github.com/anthropics/rattle) are licensed Apache-2.0,
+Copyright 2026 Anthropic PBC. Only grammar ideas/structure were used; no
+Anthropic code was copied into this repository.
+
+This project is not affiliated with or endorsed by Anthropic PBC or tree-sitter.
