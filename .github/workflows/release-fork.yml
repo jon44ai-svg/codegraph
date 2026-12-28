@@ -197,7 +197,8 @@ jobs:
           V="${{ steps.ver.outputs.version }}"
           {
             echo "Fork release of CodeGraph from jon44ai-svg/codegraph,"
-            echo "based on upstream v1.6.7 plus Rattle (.rt) language support."
+            echo "based on upstream v1.6.7 plus Rattle (.rt) and assembly language"
+            echo "support, both read by the native Rust kernel as well."
             echo
             echo "Every platform bundle in this release includes the native Rust"
             echo "extraction kernel (lib/kernel/codegraph-kernel.node), verified in CI"
@@ -222,7 +223,7 @@ jobs:
             gh release upload "$TAG" release/codegraph-* release/SHA256SUMS --clobber
           else
             gh release create "$TAG" release/codegraph-* release/SHA256SUMS \
-              --title "$TAG (fork, Rust kernel + Rattle)" \
+              --title "$TAG (fork, Rust kernel + Rattle + asm)" \
               --notes-file notes.md \
               --prerelease \
               --target "$GITHUB_SHA"
