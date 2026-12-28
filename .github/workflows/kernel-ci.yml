@@ -59,6 +59,7 @@ jobs:
             node dist/bin/codegraph.js init /tmp/corpus > /tmp/timing-$mode.log 2>&1
             end=$(date +%s%N)
             echo "TIMING $mode $(( (end-start)/1000000 ))ms"
+            echo "::notice title=kernel-timing::$mode $(( (end-start)/1000000 ))ms"
             tail -3 /tmp/timing-$mode.log
           done
       - uses: actions/upload-artifact@v4
