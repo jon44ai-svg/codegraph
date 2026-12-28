@@ -14,6 +14,8 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### New Features
 
+- Fork releases from jon44ai-svg/codegraph now ship every platform bundle with the native Rust extraction kernel included and verified, so indexing uses the fast native engine instead of the slower fallback.
+- CodeGraph now indexes Rattle (`.rt`) files, so its functions, structs, enums, traits, constants, and imports show up in search and call graphs like any other language.
 - Svelte components are now read by the native engine, with the same results as before.
 - Vue single-file components are now read by the native engine, with the same results as before.
 - Astro components are now read by the native engine, with the same results as before.
