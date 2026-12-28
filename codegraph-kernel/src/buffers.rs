@@ -145,11 +145,11 @@ pub const REF_LANG_IDS_FROM: u8 = 2;
 /// src/extraction/kernel/layout.ts: order is the wire contract, checked by the
 /// loader against `contract_info().ref_languages`. Append only; every id of
 /// `LANGUAGES` in src/types.ts as of ABI 3.
-pub const REF_LANGUAGE_IDS: [&str; 42] = [
+pub const REF_LANGUAGE_IDS: [&str; 43] = [
     "typescript", "javascript", "tsx", "jsx", "arkts", "python", "go", "rust", "java", "c", "cpp", "csharp", "razor", "php",
     "ruby", "swift", "kotlin", "dart", "svelte", "vue", "astro", "liquid", "pascal", "scala", "lua", "luau", "objc", "r",
     "solidity", "nix", "yaml", "twig", "xml", "properties", "cfml", "cfscript", "cfquery", "cobol", "vbnet", "erlang",
-    "terraform", "unknown",
+    "terraform", "unknown", "rattle",
 ];
 
 /// The ref-row language code of the language id `language`.

@@ -126,7 +126,7 @@ export const REF_LANGUAGE_IDS = [
   'typescript', 'javascript', 'tsx', 'jsx', 'arkts', 'python', 'go', 'rust', 'java', 'c', 'cpp', 'csharp', 'razor', 'php',
   'ruby', 'swift', 'kotlin', 'dart', 'svelte', 'vue', 'astro', 'liquid', 'pascal', 'scala', 'lua', 'luau', 'objc', 'r',
   'solidity', 'nix', 'yaml', 'twig', 'xml', 'properties', 'cfml', 'cfscript', 'cfquery', 'cobol', 'vbnet', 'erlang',
-  'terraform', 'unknown',
+  'terraform', 'unknown', 'rattle',
 ] as const satisfies readonly Language[];
 
 /** Node bool-flag bit pairs: bit(2n) = present, bit(2n+1) = value. */
