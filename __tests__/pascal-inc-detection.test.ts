@@ -5,8 +5,10 @@
  * `{$IFDEF}`/`{$DEFINE}` block or a declaration fragment pulled in with
  * `{$I defs.inc}` — was parsed as PHP and contributed nothing. Detection now
  * reads the file: a PHP open tag keeps it PHP, Pascal-shaped content makes it
- * Pascal, and anything else keeps the old PHP routing so C / assembly /
- * template `.inc` files are not handed to the Pascal grammar. An explicit
+ * Pascal, assembly-shaped content makes it assembly (checked after Pascal,
+ * so Pascal resolution is unchanged), and anything else keeps the old PHP
+ * routing so C / template `.inc` files are not handed to the Pascal
+ * grammar. An explicit
  * `codegraph.json` mapping for `.inc` still wins.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -92,8 +94,9 @@ describe('.inc language detection (#2279)', () => {
       expect(
         detectLanguage('menus.inc', 'typeset MenuHandler\n{\n\tfunction int (Menu menu, MenuAction action);\n\tfunction void (Menu menu);\n};\n'),
       ).toBe('php');
-      // NASM / MASM.
-      expect(detectLanguage('m.inc', '%define STACK 0x1000\n; comment\nfoo equ 1\nmov eax, 1\n')).toBe('php');
+      // NASM / MASM is assembly now (asm-extraction.test.ts pins the full
+      // PHP → Pascal → assembly → PHP order); it is not Pascal either way.
+      expect(detectLanguage('m.inc', '%define STACK 0x1000\n; comment\nfoo equ 1\nmov eax, 1\n')).toBe('asm');
       // POV-Ray.
       expect(detectLanguage('s.inc', '#declare R = 1;\n#macro M(a)\n#end\n')).toBe('php');
       // Classic ASP / VBScript server-side include.
