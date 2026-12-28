@@ -13,7 +13,7 @@ import { Parser, Language as WasmLanguage } from 'web-tree-sitter';
 import { ExtractionError, Language } from '../types';
 import { isMissingPathError } from '../utils';
 
-export type GrammarLanguage = Exclude<Language, 'svelte' | 'vue' | 'astro' | 'liquid' | 'razor' | 'yaml' | 'twig' | 'xml' | 'properties' | 'unknown'>;
+export type GrammarLanguage = Exclude<Language, 'svelte' | 'vue' | 'astro' | 'liquid' | 'razor' | 'yaml' | 'twig' | 'xml' | 'properties' | 'asm' | 'unknown'>;
 
 /**
  * WASM filename map — maps each language to its .wasm grammar file
@@ -83,6 +83,13 @@ export const EXTENSION_MAP: Record<string, Language> = {
   // (vendored below) reads contracts, ghost items and `asm fn` that the
   // Rust grammar cannot.
   '.rt': 'rattle',
+  // Assembly — NASM x86-64, AMD GCN/RDNA, AArch64 GAS and NVIDIA SASS share
+  // one line extractor (asm-extractor.ts; no grammar covers all four). The
+  // extension lookup lowercases, so AArch64 `.S` rides `'.s'`. `.inc` stays
+  // PHP in this map and is decided by content below.
+  '.asm': 'asm',
+  '.s': 'asm',
+  '.sass': 'asm',
   '.java': 'java',
   '.c': 'c',
   '.h': 'c', // Could also be C++, defaulting to C
@@ -684,12 +691,17 @@ export function detectLanguage(
     if (findCppDeclarationSyntax(source) !== null) return 'cpp';
   }
 
-  // `.inc` is PHP's include extension (Drupal) and Pascal/Delphi's too
-  // (`{$I defs.inc}`: directive blocks, declaration fragments), so it is
-  // decided per file by content (#2279). An explicit codegraph.json mapping
-  // for `.inc` is the user's answer and is not second-guessed.
-  if (lang === 'php' && ext === '.inc' && source && !(overrides && overrides[ext]) && looksLikePascalInclude(source)) {
-    return 'pascal';
+  // `.inc` is PHP's include extension (Drupal), Pascal/Delphi's
+  // (`{$I defs.inc}`: directive blocks, declaration fragments), and
+  // assembly's (`%include "constants.inc"`), so it is decided per file by
+  // content (#2279). An explicit codegraph.json mapping for `.inc` is the
+  // user's answer and is not second-guessed. Order matters: a PHP open tag
+  // keeps it PHP, Pascal is checked before assembly so every include that
+  // resolves Pascal today still does, and assembly only claims what
+  // neither of those did.
+  if (lang === 'php' && ext === '.inc' && source && !(overrides && overrides[ext])) {
+    if (looksLikePascalInclude(source)) return 'pascal';
+    if (looksLikeAsmInclude(source)) return 'asm';
   }
 
   return lang;
@@ -763,10 +775,10 @@ const PASCAL_END_RE = pascalLine(String.raw`end[ \t]*[;.][ \t]*$`);
  *
  * A PHP include always opens a PHP tag somewhere, so a tag anywhere keeps the
  * file PHP. Without one, a Pascal-only line shape (`PASCAL_INCLUDE_SIGNALS`,
- * or a `begin` … `end;` pair) makes it Pascal. Anything else keeps the PHP
- * mapping — untagged text is inline HTML to PHP, so nothing is extracted —
- * rather than handing a C / assembly / POV-Ray / ASP `.inc` to the Pascal
- * grammar's error recovery.
+ * or a `begin` … `end;` pair) makes it Pascal. Anything else is not handed
+ * to the Pascal grammar's error recovery: assembly shapes are claimed by
+ * {@link looksLikeAsmInclude} next, and the rest keeps the PHP mapping —
+ * untagged text is inline HTML to PHP, so nothing is extracted.
  *
  * Deliberately per file, not "does this project have `.pas` files": the
  * answer depends only on the file's own bytes, so a full index, a sync of one
@@ -777,6 +789,46 @@ function looksLikePascalInclude(source: string): boolean {
   if (PHP_OPEN_TAG_RE.test(source)) return false;
   if (PASCAL_INCLUDE_SIGNALS.some((re) => re.test(source))) return true;
   return PASCAL_BEGIN_RE.test(source) && PASCAL_END_RE.test(source);
+}
+
+/**
+ * Line shapes only assembly writes, for {@link looksLikeAsmInclude}. Each
+ * is impossible in PHP and Pascal: a NASM preprocessor directive, a section
+ * directive, a bare `global`/`extern` name list (a C `extern int x;` has a
+ * type and a semicolon, so it does not match), a GAS directive, a data
+ * directive, a `struc`, or `name equ …`.
+ */
+const ASM_INCLUDE_SIGNALS: readonly RegExp[] = [
+  /^[ \t\uFEFF]*%(?:include|define|assign|xdefine|idefine|defstr|i?macro|ifdef|ifndef|endif|rep|endrep)\b/im,
+  /^[ \t\uFEFF]*(?:section|segment)[ \t]+\.[\w$]+/im,
+  /^[ \t\uFEFF]*(?:global|extern|\.globl|\.global)[ \t]+[\w$?.]+(?:[ \t]*,[ \t]*[\w$?.]+)*[ \t]*$/im,
+  /^[ \t\uFEFF]*\.(?:equ|set|include|text|data|bss|rodata|macro|endm)\b/im,
+  /^[ \t\uFEFF]*(?:db|dw|dd|dq|dt|resb|resw|resd|resq)[ \t]/im,
+  /^[ \t\uFEFF]*%?struc[ \t]+\w/im,
+  /^[ \t\uFEFF]*[A-Za-z_$?][\w$?.]*[ \t]+equ\b/im,
+  // A GCN branch, or its generated-macro form in a NASM kernel body.
+  /^[ \t\uFEFF]*(?:s_(?:branch|cbranch\w*)|S_CBRANCH|S_BRA)[ \t]/m,
+];
+
+/** A label definition line — assembly-shaped, but one alone proves little. */
+const ASM_LABEL_LINE_RE = /^[ \t\uFEFF]*(?:[A-Za-z_$?][\w$?.]*|\.[A-Za-z_][\w$.]*):/gm;
+
+/**
+ * Whether an `.inc` file is an assembly include rather than a PHP or Pascal
+ * one. Checked only after {@link looksLikePascalInclude} has said no, and a
+ * PHP open tag anywhere still keeps the file PHP, so neither existing
+ * resolution changes: an include only moves to assembly when it carries
+ * assembly-only line shapes and neither a PHP tag nor a Pascal signal.
+ * A lone label (`foo:` could be PHP alternative syntax or prose) is not
+ * enough — labels need a second label beside them, and anything weaker
+ * keeps the PHP mapping, which extracts nothing, rather than stealing a
+ * file from another language.
+ */
+function looksLikeAsmInclude(source: string): boolean {
+  if (PHP_OPEN_TAG_RE.test(source)) return false;
+  if (ASM_INCLUDE_SIGNALS.some((re) => re.test(source))) return true;
+  const labels = source.match(ASM_LABEL_LINE_RE);
+  return !!labels && labels.length >= 2;
 }
 
 /** Whether a JavaScript file's leading comments carry Flow's `@flow` pragma (and not `@noflow`). */
@@ -1093,6 +1145,7 @@ export function isLanguageSupported(language: Language): boolean {
   if (language === 'vue') return true; // custom extractor (script block delegation)
   if (language === 'astro') return true; // custom extractor (frontmatter/script block delegation)
   if (language === 'liquid') return true; // custom regex extractor
+  if (language === 'asm') return true; // custom line extractor (asm-extractor.ts)
   if (language === 'razor') return true; // custom RazorExtractor (.cshtml/.razor markup)
   if (language === 'yaml') return true; // file-level tracking only; Drupal routing extraction via framework resolver
   if (language === 'twig') return true; // file-level tracking only
@@ -1106,7 +1159,7 @@ export function isLanguageSupported(language: Language): boolean {
  * Check if a grammar has been loaded and is ready for parsing.
  */
 export function isGrammarLoaded(language: Language): boolean {
-  if (language === 'svelte' || language === 'vue' || language === 'astro' || language === 'liquid' || language === 'razor') return true;
+  if (language === 'svelte' || language === 'vue' || language === 'astro' || language === 'liquid' || language === 'razor' || language === 'asm') return true;
   if (language === 'yaml' || language === 'twig') return true; // no WASM grammar needed
   if (language === 'xml' || language === 'properties') return true; // no WASM grammar needed
   return languageCache.has(language);
@@ -1138,7 +1191,7 @@ export function yieldsSymbols(language: Language): boolean {
  * Get all supported languages (those with grammar definitions).
  */
 export function getSupportedLanguages(): Language[] {
-  return [...(Object.keys(WASM_GRAMMAR_FILES) as GrammarLanguage[]), 'svelte', 'vue', 'astro', 'liquid'];
+  return [...(Object.keys(WASM_GRAMMAR_FILES) as GrammarLanguage[]), 'svelte', 'vue', 'astro', 'liquid', 'asm'];
 }
 
 /**
@@ -1242,6 +1295,7 @@ export function getLanguageDisplayName(language: Language): string {
     terraform: 'Terraform',
     arkts: 'ArkTS',
     rattle: 'Rattle',
+    asm: 'Assembly',
     unknown: 'Unknown',
   };
   return names[language] || language;

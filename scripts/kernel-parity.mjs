@@ -354,6 +354,7 @@ const KERNEL_LANGS = new Set(['typescript', 'tsx', 'javascript', 'jsx', 'java', 
   'cobol',
   'cfscript',
   'cfquery',
+  'rattle',
 ]);
 const EXTS = new Map([
   ['.ts', 'typescript'], ['.mts', 'typescript'], ['.cts', 'typescript'],
@@ -389,6 +390,7 @@ const EXTS = new Map([
   ['.m', 'objc'], ['.mm', 'objc'],
   ['.pas', 'pascal'], ['.dpr', 'pascal'], ['.dpk', 'pascal'], ['.lpr', 'pascal'], // milestone 1 — .dfm/.fmx are documents (DOC_EXTS); a Pascal .inc rides the .inc detect below
   ['.cbl', 'cobol'], ['.cob', 'cobol'], ['.cobol', 'cobol'], ['.cpy', 'cobol'], // Rust port M1 (`.CBL`/`.CPY` too: extname lowercased below)
+  ['.rt', 'rattle'],
   // CFML (`.cfc`, `.cfm`, `.cfs`) is a document: DOC_EXTS.
 ]);
 /** The languages of a CFML file, and the parts the kernel reads in one. */

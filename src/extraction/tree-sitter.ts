@@ -37,6 +37,7 @@ import { RazorExtractor } from './razor-extractor';
 import { SvelteExtractor } from './svelte-extractor';
 import { AstroExtractor } from './astro-extractor';
 import { DfmExtractor } from './dfm-extractor';
+import { AsmExtractor } from './asm-extractor';
 import { PASCAL_SYSTEM_NAMES } from './languages/pascal-system';
 import { VueExtractor } from './vue-extractor';
 import { MyBatisExtractor } from './mybatis-extractor';
@@ -11064,6 +11065,14 @@ export function extractFromSource(
     // LiquidExtractor otherwise, the reference and the fallback when the
     // kernel defers.
     result = tryKernelExtract(filePath, source, 'liquid') ?? new LiquidExtractor(filePath, source).extract();
+  } else if (detectedLanguage === 'asm') {
+    // Assembly: no asm grammar on either side (no single grammar covers
+    // NASM + GCN + AArch64 GAS + SASS), so the kernel reads it with its
+    // line walker where it routes (a language in contractInfo().languages,
+    // kernel/index.ts), and the standalone AsmExtractor otherwise — the
+    // reference and the fallback when the kernel is absent, older than the
+    // walker, or switched off.
+    result = tryKernelExtract(filePath, source, 'asm') ?? new AsmExtractor(filePath, source).extract();
   } else if (detectedLanguage === 'razor') {
     // ASP.NET Razor (.cshtml) / Blazor (.razor) markup: read whole by the
     // native kernel where it routes (a document, kernel/index.ts), and by the

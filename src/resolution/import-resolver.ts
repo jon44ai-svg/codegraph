@@ -3704,14 +3704,15 @@ export function resolveViaImportReference(
     const fileNode = file && file !== ref.filePath ? context.getNodesInFile(file).find((n) => n.kind === 'file') : undefined;
     return fileNode ? { original: ref, targetNodeId: fileNode.id, confidence: 0.9, resolvedBy: 'import' } : null;
   }
-  // C/C++ #include references — resolve directly to the included file
+  // C/C++ #include and assembly %include/.include references — resolve
+  // directly to the included file
   // (file→file edge), bypassing symbol lookup. The extractor emits these
   // with `referenceKind: 'imports'` and `referenceName: <include path>`
   // (e.g. "uint256.h" or "common/args.h"). Without this branch the
   // include-dir scan path inside resolveImportPath never produces an
   // edge — resolveViaImport's symbol lookup below would search the
   // resolved file for a symbol named like the file extension and fail.
-  if ((ref.language === 'c' || ref.language === 'cpp') && ref.referenceKind === 'imports') {
+  if ((ref.language === 'c' || ref.language === 'cpp' || ref.language === 'asm') && ref.referenceKind === 'imports') {
     // C/C++ quoted includes (`#include "X.h"`) resolve relative to the
     // INCLUDING file's own directory first (the C standard's quoted-include
     // search order). Prefer a same-directory header over an -I directory or a

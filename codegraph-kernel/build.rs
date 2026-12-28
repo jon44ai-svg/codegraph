@@ -401,6 +401,29 @@ fn main() {
     }
     println!("cargo:rerun-if-changed=grammars/cfml");
 
+    // Rattle grammar — vendored C. IVRZ-da/tree-sitter-rattle at
+    // a28735bae1ce7c872dfdf1955f9fb46f7e5794b5 (v0.1.7, MIT), the revision
+    // src/extraction/wasm/tree-sitter-rattle.wasm is built from; these are
+    // that commit's checked-in generated artifacts, unpatched (ABI 15,
+    // 383 symbols, 36 fields — the kernel-grammar-parity test holds the
+    // tables to the wasm's). The grammar extends tree-sitter-rust with
+    // contract clauses, ghost items and `asm fn`; its scanner is the Rust
+    // scanner's descendant and asks the platform about characters
+    // (wctype.h), so error trees defer (tree.rs policy Defer).
+    //   parser.c  30c7c6b238ff43950be26c0c66353408ce460d2a92e474c8dc2a6c22effec3a8
+    //   scanner.c 2a43c47fd657b8de5f7b8ce4b652b3070182541a3af57893c34b86e13ba67923
+    // parser.c is ~9.4 MB.
+    let mut rattle = c_build();
+    rattle.include("grammars/rattle");
+    rattle.file("grammars/rattle/parser.c");
+    rattle.file("grammars/rattle/scanner.c");
+    rattle.flag_if_supported("-Wno-unused-parameter");
+    rattle.flag_if_supported("-Wno-unused-but-set-variable");
+    rattle.flag_if_supported("-Wno-trigraphs");
+    rattle.flag_if_supported("-utf-8"); // msvc
+    rattle.compile("tree-sitter-rattle");
+    println!("cargo:rerun-if-changed=grammars/rattle");
+
     // Windows: a failed C assertion in this addon (the tree-sitter runtime's
     // and the grammars' are live: no NDEBUG) prints to stderr and ends the
     // process. Without this the CRT the addon links (the dynamic UCRT; node.exe
