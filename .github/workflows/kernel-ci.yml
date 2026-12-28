@@ -1,0 +1,41 @@
+# Fork CI for kernel walker work: build the Rust kernel (linux-x64) and run
+# the kernel parity/contract suites with CODEGRAPH_KERNEL_EXPECT=1 so a
+# missing or broken .node fails instead of silently skipping. Release
+# builds stay in release.yml; this workflow publishes nothing.
+name: Kernel CI
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [kernel-walkers]
+
+permissions:
+  contents: read
+
+env:
+  CODEGRAPH_TELEMETRY: "0"
+
+jobs:
+  kernel-linux-x64:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build kernel prebuild (linux-x64)
+        shell: bash
+        run: |
+          bash scripts/build-kernel.sh --target x86_64-unknown-linux-gnu
+          ls -R codegraph-kernel/prebuilds
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - name: Kernel parity + contract suites
+        shell: bash
+        run: |
+          CODEGRAPH_KERNEL_EXPECT=1 npx vitest run __tests__/kernel-asm-parity.test.ts __tests__/kernel-rattle-parity.test.ts __tests__/kernel-grammar-parity.test.ts __tests__/kernel-scaffold.test.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kernel-linux-x64
+          path: codegraph-kernel/prebuilds/
+          if-no-files-found: error
