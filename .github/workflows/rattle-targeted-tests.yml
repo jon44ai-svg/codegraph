@@ -1,0 +1,76 @@
+name: rattle-targeted-tests
+
+# Fork-only verification for the Rattle (.rt) language PR
+# (colbymchenry/codegraph#3929). Upstream has no PR CI, and the full
+# suite (1,091 test files) takes hours on a small VM, so this runs:
+#   1. the targeted suite the rattle change can affect, on rattle-language
+#   2. the 4 tests that failed in a partial local full run, on both
+#      rattle-language and the PR base, to triage pre-existing vs caused
+# This file lives on the fork's main only; it is not part of the PR.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/rattle-targeted-tests.yml'
+
+permissions:
+  contents: read
+
+env:
+  CODEGRAPH_TELEMETRY: '0'
+
+jobs:
+  targeted:
+    name: targeted suite (rattle-language)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: rattle-language
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Targeted tests
+        run: >-
+          npx vitest run
+          __tests__/rattle-extraction.test.ts
+          __tests__/add-lang-check-grammar.test.ts
+          __tests__/add-lang-verify-extraction.test.ts
+          __tests__/grammar-wasm-bytes.test.ts
+          __tests__/include-config.test.ts
+          __tests__/extraction.test.ts
+          __tests__/resolution.test.ts
+
+  failure-triage:
+    name: failure triage (${{ matrix.label }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: rattle-language
+            ref: rattle-language
+          - label: base 0044a8f
+            ref: 0044a8f4e2c191deae9180f4737d53dbf4526eb1
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: The 4 locally-failing tests
+        run: >-
+          npx vitest run
+          __tests__/extraction.test.ts
+          __tests__/mcp-daemon.test.ts
+          __tests__/large-file-object-literals.test.ts
+          -t 'core\.excludesFile|phantom session|minified to one line'
