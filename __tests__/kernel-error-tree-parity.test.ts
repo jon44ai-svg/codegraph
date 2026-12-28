@@ -190,6 +190,7 @@ const SNIPPETS: Record<string, string> = {
   cobol: '       IDENTIFICATION DIVISION.\n       PROGRAM-ID. A.\n       PROCEDURE DIVISION.\n           DISPLAY "X".\n           CALL "B".\n           STOP RUN.\n',
   cfscript: 'component {\n  function f(a) {\n    return g(a);\n  }\n}\n',
   cfquery: 'SELECT a, b FROM t WHERE c = 1 AND d IN (1, 2)\n',
+  rattle: 'fn f(a: i32) -> i32 {\n    g(a)\n}\nstruct S { x: i32 }\nimpl S { fn m(&self) -> i32 { self.x } }\n',
 };
 
 /** Languages whose scanner asks the platform nothing (or answers from the wasm's tables). */
