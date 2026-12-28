@@ -294,9 +294,12 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
     resetKernelForTests();
   });
 
-  it('has a snippet for every language of the kernel', () => {
+  it('has a snippet for every grammar language of the kernel', () => {
     const contract = (getKernel() as unknown as { contractInfo(): { languages: string[] } }).contractInfo();
-    expect(Object.keys(SNIPPETS).sort()).toEqual([...contract.languages].sort());
+    // `asm` is grammar-less on both sides (a line walker, asm.rs): it has no
+    // tree, error or otherwise, so it has no snippet here — its parity is
+    // kernel-asm-parity.test.ts.
+    expect(Object.keys(SNIPPETS).sort()).toEqual(contract.languages.filter((l) => l !== 'asm').sort());
   });
 
   describe('1. the native UTF-16 tree is the wasm tree', () => {

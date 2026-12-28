@@ -50,6 +50,16 @@
  * A Liquid template (and a Shopify theme's JSON file, `liquid` by
  * detectLanguage) is kind `liquid` in a `liquid` file, and has no parts.
  *
+ * Assembly (`asm`) is neither a grammar language nor a document: it is a
+ * language the binary lists in `contractInfo().languages` whose walker is a
+ * line extractor (`codegraph-kernel/src/asm.rs`), as AsmExtractor is on this
+ * side, reached through `extractFile` like any language. That listing is the
+ * whole seam — a binary built before it lists no `asm`, `kernelSupports`
+ * answers false, and extractFromSource's asm branch runs AsmExtractor, the
+ * reference and the fallback; CODEGRAPH_KERNEL=0 does the same. Its
+ * references carry `filePath` and `language: 'asm'` as the reference's do,
+ * through the ref row's file-path flag and file-language byte.
+ *
  * Pre-parse hooks (docs/design/kernel-preparse.md): a language's `preParse`
  * rewrites a file's text just before the grammar parses it. For a language
  * the loaded binary lists in `contractInfo().preParse` (C#, TypeScript, TSX,
@@ -549,6 +559,14 @@ const DEFAULT_ROUTED: ReadonlySet<Language> = new Set<Language>([
   // JavaScript scripts as written on the tree of the text JavaScript's
   // preParse writes, each hook applied by the kernel.
   'razor',
+  // Assembly (2026-12-29): the grammar-less line walker (asm.rs) at parity
+  // in emission order with AsmExtractor (kernel-asm-parity.test.ts: NASM,
+  // GCN/generated-.inc, AArch64 GAS and SASS shapes, CRLF and BOM texts).
+  // Routed as a language, not a document kind: it has no parts and no
+  // grammar on either side, so a binary that lists no `asm` in its
+  // languages (every binary built before the walker) leaves the file to
+  // AsmExtractor, as does CODEGRAPH_KERNEL=0 (see the header).
+  'asm',
 ]);
 
 /**
@@ -773,8 +791,9 @@ function isRouted(language: Language): boolean {
 
 /**
  * True when `language` would be extracted by the kernel right now: routed,
- * and a grammar language in the loaded binary's `languages`, or a language
- * whose files are documents of a kind in its `documents` (Svelte, Astro).
+ * and a language in the loaded binary's `languages` (a grammar language, or
+ * grammar-less `asm`), or a language whose files are documents of a kind
+ * in its `documents` (Svelte, Astro).
  */
 export function kernelRoutes(language: Language): boolean {
   if (!isRouted(language)) return false;

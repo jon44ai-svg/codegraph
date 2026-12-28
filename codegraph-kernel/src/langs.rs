@@ -96,8 +96,13 @@ extern "C" {
 }
 
 /// Languages this kernel binary can extract (reported by contractInfo;
-/// TS-side routing policy decides what actually routes).
-pub const LANGUAGES: [&str; 31] = [
+/// TS-side routing policy decides what actually routes). `asm` is the one
+/// grammar-less entry: its walker is a line extractor (asm.rs), as its
+/// TypeScript reference is, so `grammar_for` answers `None` for it and
+/// `extract_file` dispatches to the walker directly. A binary built before
+/// it lists no `asm`, and the route then leaves every asm file to
+/// AsmExtractor.
+pub const LANGUAGES: [&str; 32] = [
     "typescript", "tsx", "javascript", "jsx", "java", "python", "go", "c", "cpp", "rust",
     "csharp", "ruby", "php", "swift", "kotlin", "r", "lua", "luau", "scala", "dart",
     "nix",
@@ -111,6 +116,7 @@ pub const LANGUAGES: [&str; 31] = [
     "cobol",
     "cfscript",
     "cfquery",
+    "asm",
 ];
 
 pub fn grammar_for(language: &str) -> Option<Language> {
@@ -226,6 +232,10 @@ pub fn grammar_for(language: &str) -> Option<Language> {
         "cfquery" => {
             Some(unsafe { tree_sitter_language::LanguageFn::from_raw(tree_sitter_cfquery) }.into())
         }
+        // Assembly: no grammar on either side (no single grammar covers NASM,
+        // GCN, AArch64 GAS and SASS) — asm.rs is a line walker, and
+        // grammar_info/debug_tree answer None for it.
+        "asm" => None,
         // The tag grammar: grammar_info and debug_tree take it; extract_file
         // does not (it is not in LANGUAGES), the CFML document reader does.
         "cfml" => {

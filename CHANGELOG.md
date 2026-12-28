@@ -16,6 +16,7 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - CodeGraph now indexes Rattle (`.rt`) files, so its functions, structs, enums, traits, constants, and imports show up in search and call graphs like any other language.
 - CodeGraph now indexes assembly files (`.asm`, `.s`, `.S`, `.sass`, and assembly `.inc` includes), so labels, calls, branches, includes, and constants show up in search and call graphs; `.inc` files are still decided by content, so PHP and Pascal includes resolve as before.
+- Assembly files are now read by the native engine, with the same results as before.
 - Svelte components are now read by the native engine, with the same results as before.
 - Vue single-file components are now read by the native engine, with the same results as before.
 - Astro components are now read by the native engine, with the same results as before.

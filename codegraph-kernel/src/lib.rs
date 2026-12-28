@@ -30,6 +30,7 @@ macro_rules! stack_guard {
     };
 }
 
+mod asm;
 mod buffers;
 mod ccpp;
 mod cfnptr;
@@ -471,6 +472,9 @@ pub fn extract_file(
         "pascal" => pascal::extract(&file_path, &content, source_as_written.as_deref()),
         "cobol" => cobol::extract(&file_path, &content),
         "cfscript" | "cfquery" => cfscript::extract(&file_path, &content, &language),
+        // Assembly has no grammar (langs::grammar_for is None): the standalone
+        // line walker reads it, as AsmExtractor does on the TypeScript side.
+        "asm" => asm::extract(&file_path, &content),
         _ => tsjs::extract(&file_path, &content, &language),
     })
     .map_err(Error::from_reason)?;

@@ -11066,11 +11066,13 @@ export function extractFromSource(
     // kernel defers.
     result = tryKernelExtract(filePath, source, 'liquid') ?? new LiquidExtractor(filePath, source).extract();
   } else if (detectedLanguage === 'asm') {
-    // Assembly: the standalone line extractor is the only path — there is
-    // no asm grammar (no single grammar covers NASM + GCN + AArch64 GAS +
-    // SASS) and no kernel document kind, so unlike the branches around it
-    // this never asks the kernel.
-    result = new AsmExtractor(filePath, source).extract();
+    // Assembly: no asm grammar on either side (no single grammar covers
+    // NASM + GCN + AArch64 GAS + SASS), so the kernel reads it with its
+    // line walker where it routes (a language in contractInfo().languages,
+    // kernel/index.ts), and the standalone AsmExtractor otherwise — the
+    // reference and the fallback when the kernel is absent, older than the
+    // walker, or switched off.
+    result = tryKernelExtract(filePath, source, 'asm') ?? new AsmExtractor(filePath, source).extract();
   } else if (detectedLanguage === 'razor') {
     // ASP.NET Razor (.cshtml) / Blazor (.razor) markup: read whole by the
     // native kernel where it routes (a document, kernel/index.ts), and by the
