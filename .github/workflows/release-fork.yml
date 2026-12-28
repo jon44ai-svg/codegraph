@@ -161,14 +161,18 @@ jobs:
         # ships wasm-only with a log line. Fail the release instead.
         run: |
           set -euo pipefail
+          # List to a file first: piping tar into grep -q under pipefail
+          # fails on SIGPIPE when grep exits early on a match.
           for t in ${{ steps.targets.outputs.targets }}; do
             case "$t" in
               win32-*)
-                unzip -l "release/codegraph-$t.zip" | grep -q "codegraph-$t/lib/kernel/codegraph-kernel.node" \
+                unzip -l "release/codegraph-$t.zip" > /tmp/archive-list.txt
+                grep -q "codegraph-$t/lib/kernel/codegraph-kernel.node" /tmp/archive-list.txt \
                   || { echo "::error::kernel missing from codegraph-$t.zip"; exit 1; }
                 echo "ok codegraph-$t.zip contains lib/kernel/codegraph-kernel.node" ;;
               *)
-                tar -tzf "release/codegraph-$t.tar.gz" | grep -qx "codegraph-$t/lib/kernel/codegraph-kernel.node" \
+                tar -tzf "release/codegraph-$t.tar.gz" > /tmp/archive-list.txt
+                grep -qx "codegraph-$t/lib/kernel/codegraph-kernel.node" /tmp/archive-list.txt \
                   || { echo "::error::kernel missing from codegraph-$t.tar.gz"; exit 1; }
                 echo "ok codegraph-$t.tar.gz contains lib/kernel/codegraph-kernel.node" ;;
             esac
