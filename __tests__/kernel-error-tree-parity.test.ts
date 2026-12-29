@@ -3497,9 +3497,11 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
   describe('3. policy Defer, set on this thread for each language in turn, defers a broken file', () => {
     /** The policy each language id ships with (tree::policy_for). */
-    const shipped: Record<string, string> = { python: 'all', java: 'all', go: 'all', c: 'all', cpp: 'ascii', objc: 'all', pascal: 'all', solidity: 'all', nix: 'all', cobol: 'all', erlang: 'all', rust: 'ascii', cfscript: 'all', cfquery: 'all', typescript: 'ascii', tsx: 'ascii', javascript: 'ascii', jsx: 'ascii', arkts: 'ascii', php: 'ascii', csharp: 'ascii', ruby: 'ascii', swift: 'ascii', kotlin: 'ascii', scala: 'ascii', dart: 'ascii', r: 'ascii', lua: 'ascii', luau: 'ascii', vbnet: 'ascii', terraform: 'ascii' };
+    const shipped: Record<string, string> = { python: 'all', java: 'all', go: 'all', c: 'all', cpp: 'ascii', objc: 'all', pascal: 'all', solidity: 'all', nix: 'all', cobol: 'all', erlang: 'all', rust: 'ascii', cfscript: 'all', cfquery: 'all', typescript: 'ascii', tsx: 'ascii', javascript: 'ascii', jsx: 'ascii', arkts: 'ascii', php: 'ascii', csharp: 'ascii', ruby: 'ascii', swift: 'ascii', kotlin: 'ascii', scala: 'ascii', dart: 'ascii', r: 'ascii', lua: 'ascii', luau: 'ascii', vbnet: 'ascii', terraform: 'ascii', rattle: 'defer' };
 
-    // No language ships on Defer, but the path is live: it is where a language added later
+    // Rattle ships on Defer by design (its grammar still rejects some real .rt,
+    // e.g. `pub ghost`; a broken tree falls back to the wasm extractor instead
+    // of being read natively). For every other language the path is live: it is where a language added later
     // starts (the table's last arm), and the same `defer:` return is what policy Ascii gives a
     // text outside ASCII. So each language is put on Defer here through the test-support
     // override. The override is a thread-local of the kernel (tree.rs, OVERRIDES), and
@@ -3561,11 +3563,11 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
       });
     }
 
-    it('no language ships on Defer, and an id the table does not know is on Defer', () => {
+    it('only rattle ships on Defer, and an id the table does not know is on Defer', () => {
       const policies = Object.fromEntries(Object.keys(SNIPPETS).map((l) => [l, kernel.debugErrorTreePolicy(l)]));
       for (const [language, policy] of Object.entries(policies)) {
         expect(policy, language).toBe(shipped[language] ?? 'defer');
-        expect(policy, `${language}: ships on Defer`).not.toBe('defer');
+        if (language !== 'rattle') expect(policy, `${language}: ships on Defer`).not.toBe('defer');
       }
       // The table's last arm: the safe start of a language added later.
       expect(kernel.debugErrorTreePolicy('no-such-language')).toBe('defer');
