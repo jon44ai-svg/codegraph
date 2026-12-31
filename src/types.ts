@@ -126,6 +126,7 @@ export const LANGUAGES = [
   'erlang',
   'terraform',
   'rattle',
+  'lean',
   'unknown',
 ] as const;
 

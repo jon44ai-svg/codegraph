@@ -53,6 +53,7 @@ const WASM_GRAMMAR_FILES: Record<GrammarLanguage, string> = {
   arkts: 'tree-sitter-arkts.wasm',
   nix: 'tree-sitter-nix.wasm',
   rattle: 'tree-sitter-rattle.wasm',
+  lean: 'tree-sitter-lean.wasm',
 };
 
 /**
@@ -83,6 +84,7 @@ export const EXTENSION_MAP: Record<string, Language> = {
   // (vendored below) reads contracts, ghost items and `asm fn` that the
   // Rust grammar cannot.
   '.rt': 'rattle',
+  '.lean': 'lean',
   '.java': 'java',
   '.c': 'c',
   '.h': 'c', // Could also be C++, defaulting to C
@@ -448,6 +450,9 @@ const VENDORED_WASM_LANGS: ReadonlySet<GrammarLanguage> = new Set([
   // the tree-sitter-rattle grammar (MIT), which extends the Rust grammar
   // with contract clauses, ghost items and `asm fn`.
   'rattle',
+  // Lean: tree-sitter-wasms does not ship it; we vendor a wasm built from
+  // Julian/tree-sitter-lean (MIT, ABI 15, external scanner).
+  'lean',
   'typescript', 'tsx', 'javascript', 'jsx', 'java', 'python', 'go',
   // R7a (C/C++ kernel port prep): tree-sitter-c v0.24.2 (b780e47) +
   // tree-sitter-cpp v0.23.4 (f41e1a0), parser.c/scanner.c sha-matched against
@@ -1242,6 +1247,7 @@ export function getLanguageDisplayName(language: Language): string {
     terraform: 'Terraform',
     arkts: 'ArkTS',
     rattle: 'Rattle',
+    lean: 'Lean',
     unknown: 'Unknown',
   };
   return names[language] || language;
